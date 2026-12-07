@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhishGuard - Phishing Link Detector</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 24px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { text-align: center; margin: 0 0 6px; font-size: 32px; }
+    .subtitle { text-align: center; color: #94a3b8; margin: 0 0 28px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+    .card { background: #1e293b; padding: 18px; border-radius: 10px; text-align: center; font-size: 18px; font-weight: bold; }
+    .input-row { display: flex; gap: 12px; margin-bottom: 20px; }
+    input { flex: 1; padding: 12px 14px; font-size: 16px; border-radius: 8px; border: 1px solid #334155; background: #f8fafc; color: #0f172a; }
+    button { padding: 12px 24px; font-size: 15px; font-weight: bold; border: none; border-radius: 8px; background: #3b82f6; color: white; cursor: pointer; }
+    button:disabled { background: #475569; cursor: not-allowed; }
+    .meter-wrap { margin-bottom: 18px; }
+    .meter-label { font-size: 14px; color: #cbd5e1; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .bar-bg { background: #1e293b; border-radius: 8px; height: 24px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; transition: width 0.4s ease, background 0.3s ease; }
+    #status { text-align: center; font-size: 24px; font-weight: bold; margin: 16px 0; color: #facc15; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .panel { background: #1e293b; border-radius: 10px; padding: 16px; min-height: 240px; }
+    pre { margin: 0; white-space: pre-wrap; font-family: Consolas, monospace; font-size: 13px; color: #e2e8f0; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px; border-bottom: 1px solid #334155; text-align: left; }
+    th { color: #94a3b8; }
+    td.url-cell { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>PhishGuard</h1>
+    <p class="subtitle">Analyze URLs and detect phishing websites in real time</p>
+
+    <div class="stats">
+      <div class="card">Total Scans: <span id="totalCount">0</span></div>
+      <div class="card">Safe: <span id="safeCount">0</span></div>
+      <div class="card">Phishing / Suspicious: <span id="phishCount">0</span></div>
+    </div>
+
+    <div class="input-row">
+      <input id="urlInput" type="text" placeholder="https://example.com" />
+      <button id="scanBtn">SCAN URL</button>
+    </div>
+
+    <div class="meter-wrap">
+      <div class="meter-label">
+        <span>Threat Meter</span>
+        <span id="scoreText">0%</span>
+      </div>
+      <div class="bar-bg"><div id="threatBar" class="bar-fill"></div></div>
+    </div>
+
+    <div id="status">Waiting for Scan...</div>
+<div style="text-align: center; margin-bottom: 18px;">
+  <button id="openBtn" style="display: none; background: #22c55e;">Open Website ↗</button>
+</div>
+    <div class="grid">
+      <div class="panel">
+        <pre id="reportBox">Scan a URL to view the detailed security report.</pre>
+      </div>
+      <div class="panel">
+        <table>
+          <thead>
+            <tr><th>URL</th><th>Score</th><th>Result</th></tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let total = 0, safe = 0, phish = 0;
+
+    const urlInput = document.getElementById("urlInput");
+    const scanBtn = document.getElementById("scanBtn");
+    const openBtn = document.getElementById("openBtn");
+let lastSafeUrl = "";
+    const statusEl = document.getElementById("status");
+    const threatBar = document.getElementById("threatBar");
+    const scoreText = document.getElementById("scoreText");
+    const reportBox = document.getElementById("reportBox");
+    const historyBody = document.getElementById("historyBody");
+
+    async function scanUrl() {
+      const url = urlInput.value.trim();
+      if (!url) return alert("Please enter a URL.");
+
+      scanBtn.disabled = true;
+      openBtn.style.display = "none";
+      statusEl.style.color = "#facc15";
+      statusEl.textContent = "Scanning URL...";
+
+      try {
+        const res = await fetch(`/api/scan?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Scan failed");
+
+        threatBar.style.width = data.score + "%";
+        scoreText.textContent = data.score + "%";
+
+        let color = "#22c55e";
+        if (data.score >= 70) color = "#ef4444";
+        else if (data.score >= 40) color = "#f97316";
+
+        threatBar.style.background = color;
+        statusEl.style.color = color;
+        statusEl.textContent = data.result;
+
+        total++;
+        if (data.result === "SAFE WEBSITE") safe++;
+        else phish++;
+
+        if (data.result === "SAFE WEBSITE") {
+  lastSafeUrl = data.url.startsWith("http://") || data.url.startsWith("https://")
+    ? data.url
+    : "https://" + data.url;
+  openBtn.style.display = "inline-block";
+}
+
+        document.getElementById("totalCount").textContent = total;
+        document.getElementById("safeCount").textContent = safe;
+        document.getElementById("phishCount").textContent = phish;
+
+        reportBox.textContent =
+          `URL : ${data.url}\nRisk Score : ${data.score}/100\nFinal Result : ${data.result}\n\n${data.report}`;
+
+        const row = document.createElement("tr");
+        row.innerHTML = `<td class="url-cell" title="${data.url}">${data.url}</td><td>${data.score}</td><td style="color:${color};font-weight:bold">${data.result}</td>`;
+        historyBody.prepend(row);
+      } catch (err) {
+        statusEl.style.color = "#ef4444";
+        statusEl.textContent = "Error: " + err.message;
+      } finally {
+        scanBtn.disabled = false;
+      }
+    }
+
+    scanBtn.addEventListener("click", scanUrl);
+    urlInput.addEventListener("keydown", (e) => { if (e.key === "Enter") scanUrl(); });
+    openBtn.addEventListener("click", () => {
+  if (lastSafeUrl) window.open(lastSafeUrl, "_blank", "noopener,noreferrer");
+});
+  </script>
+</body>
+</html>

@@ -2,6 +2,7 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.*;
+import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -10,6 +11,7 @@ public class GUI extends JFrame implements ActionListener {
 
     private JTextField urlField;
     private JButton analyzeButton;
+    private JButton openButton;
 
     private JTextArea reportArea;
 
@@ -30,6 +32,7 @@ public class GUI extends JFrame implements ActionListener {
     private int totalScans = 0;
     private int safeCount = 0;
     private int phishingCount = 0;
+    private String lastSafeUrl = "";
 
     public GUI() {
 
@@ -112,8 +115,19 @@ public class GUI extends JFrame implements ActionListener {
         statusLabel = new JLabel("Waiting for Scan...");
         statusLabel.setForeground(Color.YELLOW);
         statusLabel.setFont(new Font("Arial", Font.BOLD, 24));
-        statusLabel.setBounds(350, 340, 400, 35);
+        statusLabel.setBounds(320, 340, 390, 35);
         c.add(statusLabel);
+
+        // OPEN WEBSITE BUTTON (Hidden until a safe URL is scanned)
+        openButton = new JButton("OPEN WEBSITE");
+        openButton.setFont(new Font("Arial", Font.BOLD, 14));
+        openButton.setBackground(new Color(34, 197, 94));
+        openButton.setForeground(Color.WHITE);
+        openButton.setFocusPainted(false);
+        openButton.setBounds(730, 340, 180, 35);
+        openButton.setVisible(false);
+        openButton.addActionListener(ev -> openInBrowser());
+        c.add(openButton);
 
         // TIMESTAMP
         timeLabel = new JLabel("Last Scan: Not Available");
@@ -151,6 +165,23 @@ public class GUI extends JFrame implements ActionListener {
         return label;
     }
 
+    private void openInBrowser() {
+        if (lastSafeUrl.isEmpty()) return;
+        try {
+            String target = (lastSafeUrl.startsWith("http://") || lastSafeUrl.startsWith("https://"))
+                    ? lastSafeUrl
+                    : "https://" + lastSafeUrl;
+            Desktop.getDesktop().browse(new URI(target));
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Could not open browser: " + ex.getMessage(),
+                    "Browser Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
     @Override
     public void actionPerformed(ActionEvent e) {
         String url = urlField.getText().trim();
@@ -165,7 +196,8 @@ public class GUI extends JFrame implements ActionListener {
             return;
         }
 
-        // Prepare UI for background scan
+        // Hide the open button and lock scan button while checking
+        openButton.setVisible(false);
         analyzeButton.setEnabled(false);
         scanProgress.setValue(0);
         statusLabel.setForeground(Color.YELLOW);
@@ -209,6 +241,8 @@ public class GUI extends JFrame implements ActionListener {
                 if (result.equals("SAFE WEBSITE")) {
                     statusLabel.setForeground(Color.GREEN);
                     safeCount++;
+                    lastSafeUrl = url;
+                    openButton.setVisible(true); // Show button only for safe sites
                 } else if (result.equals("SUSPICIOUS WEBSITE")) {
                     statusLabel.setForeground(Color.ORANGE);
                     phishingCount++;
