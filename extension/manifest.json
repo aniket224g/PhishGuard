@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "PhishGuard - Auto URL Threat Scanner",
+  "version": "1.1",
+  "description": "Automatically scans every website you visit for phishing threats.",
+  "permissions": ["tabs", "storage", "scripting"],
+  "host_permissions": ["http://localhost:8080/*", "<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  }
+}
